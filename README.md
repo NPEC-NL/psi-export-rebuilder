@@ -1,5 +1,7 @@
 # PSI Export Rebuilder
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22213177.svg)](https://doi.org/10.5281/zenodo.22213177)
+
 `psi_export_rebuilder` converts contextual exports from PSI PlantScreen™ systems into traceable, repository-ready research datasets while preserving the provenance needed for controlled facility-side recovery and reanalysis.
 
 Version **0.1.0** is the first public release of the software. It packages the workflow used for the HADES data release at the Netherlands Plant Eco-phenotyping Centre (NPEC), Utrecht University, and is designed so that PSI-system-specific export rules can be isolated in adapters while the scanning, metadata, registry, packaging, validation and reconstruction logic remains reusable.
@@ -119,8 +121,8 @@ See [`TESTING.md`](TESTING.md) for the current regression coverage.
 
 ## Citation
 
-A software DOI will be added after the public release record is frozen. Until then, cite the repository URL and version `0.1.0`:
+[https://zenodo.org/records/22213177](https://zenodo.org/records/22213177)
 
-> PSI Export Rebuilder, version 0.1.0. NPEC-NL. <https://github.com/NPEC-NL/psi-export-rebuilder>
+See `CITATION.cff`
 
 For HADES datasets, also use the HADES research-resources landing page to locate the current method-paper and data-record citations.
