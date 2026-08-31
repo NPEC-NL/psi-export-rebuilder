@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the software release using the metadata below."
+title: "PSI Export Rebuilder"
+authors:
+  - family-names: "Shao"
+    given-names: "Danna"
+    affiliation: "Netherlands Plant Eco-phenotyping Centre (NPEC), Utrecht University"
+    website: "https://github.com/dannashao"
+version: "0.1.0"
+date-released: 2026-08-31
+commit: "5ae9742a39ab7f942717e85a0397b297aa40398e"
+license: "BSD-3-Clause"
+repository-code: "https://github.com/NPEC-NL/psi-export-rebuilder"
+url: "https://github.com/NPEC-NL/psi-export-rebuilder"
+abstract: >-
+  PSI Export Rebuilder converts contextual exports from PSI PlantScreen systems
+  into traceable, repository-ready research datasets while preserving provenance
+  for controlled facility-side recovery and reanalysis. Version 0.1.0 is the
+  first public release and supports preparation of the HADES experiment datasets
+  associated with the HADES method paper and companion Data Descriptor.
+keywords:
+  - "plant phenotyping"
+  - "PlantScreen"
+  - "HADES"
+  - "research data"
+  - "FAIR data"
+  - "data packaging"
+  - "provenance"
