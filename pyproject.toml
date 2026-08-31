@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psi-export-rebuilder"
+version = "0.1.0"
+description = "Rebuild PSI vendor exports into traceable, repository-ready research datasets"
+requires-python = ">=3.10"
+authors = [{name = "NPEC-NL contributors"}]
+readme = "README.md"
+license = {file = "LICENSE"}
+dependencies = [
+  "numpy>=1.23",
+  "openpyxl>=3.1",
+  "zstandard>=0.22",
+]
+
+
+[project.optional-dependencies]
+image = ["pillow>=10.0", "tqdm>=4.66", "zstandard>=0.22", "blake3>=0.4", "gdal>=3.0"]
+
+[project.scripts]
+psi-rebuild = "psi_export_rebuilder.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/NPEC-NL/psi-export-rebuilder"
+Repository = "https://github.com/NPEC-NL/psi-export-rebuilder"
+"HADES research resources" = "https://npec-nl.github.io/hades-research-resources/"
+"HADES variable registry" = "https://github.com/NPEC-NL/hades-registry"

@@ -1,0 +1,245 @@
+{
+  "module": "HADES",
+  "version": "0.2",
+  "source": {
+    "type": "vendor_manual",
+    "title": "PS Modular Utrecht_Hades_v6.pdf",
+    "manual_version": "2025/01",
+    "notes": "Specs extracted from Chapter 8 (FluorCams + VNIR hyperspectral) and Chapter 10.2 (Boxeed integration)."
+  },
+  "notes": [
+    "FC and ROOT acquisitions share the same physical FluorCam + morphometric unit; ROOT images are produced in transmission mode using the morphometric LED module.",
+    "FcProtocol.txt files are PSI FluorCam protocols (text). To open in FluorCam software you may need to rename the file extension to .p; refer to PSI FluorCam Operation Manual 2.1 for details.",
+    "VNIR uses ENVI-style .hdr (plain-text header) + .bil (binary cube)."
+  ],
+  "sensors": {
+    "FC1": {
+      "measurement": {
+        "container": "*_FC1_FcTar.tar",
+        "protocol": "*_FC1_FcProtocol.txt",
+        "notes": "Measurement tar contains proprietary internal structure; treated as opaque."
+      },
+      "analysis": {
+        "tables": ["Fc_Plant.(xlsx|csv)"],
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"],
+        "parameter_images": {
+          "path": "ParameterImages/",
+          "default_included": false,
+          "notes": "Can be large (.fimg); HADES ML pipeline typically re-derives metrics from FcTar."
+        }
+      },
+      "camera_and_optics": {
+        "sensor_technology": "CMOS monochromatic",
+        "sensor_model": "Sony IMX253LLR-Q",
+        "resolution_px": [4112, 3006],
+        "resolution_px_binning": [2056, 1503],
+        "resolution_mpix": 12.36,
+        "resolution_mpix_binning": 3.09,
+        "bit_depth": 12,
+        "sensor_size": "1.1\"",
+        "shutter": "Global shutter",
+        "max_fps_free_run": 2,
+        "pixel_size_um": 3.45,
+        "pixel_size_um_binning": 6.9,
+        "interface": "GigE",
+        "lens_mount": "F-mount",
+        "camera_dimensions_mm": [200, 132, 95],
+        "power_supply": "12V-24V",
+        "lens": {
+          "manufacturer": "Samyang",
+          "model": "24 mm f1.4 ED AS IF UMC AE",
+          "focal_length_mm": 24,
+          "aperture": 1.4
+        }
+      },
+      "illumination_and_filters": {
+        "multicolor_excitation": [
+          {"label": "UV", "wavelength_nm": 365},
+          {"label": "Royal Blue", "wavelength_nm": 450},
+          {"label": "Blue", "wavelength_nm": 470},
+          {"label": "Cyan", "wavelength_nm": 505},
+          {"label": "Green", "wavelength_nm": 530},
+          {"label": "Amber", "wavelength_nm": 590}
+        ],
+        "morphometric_module": {"label": "Cool-White", "color_temperature_K": 5700},
+        "emission_filters": ["F469", "F483", "F513", "F565", "F586", "F635/18", "glass"]
+      }
+    },
+    "ROOT1": {
+      "measurement": {
+        "files": ["*_ROOT1_Original.tif"],
+        "notes": "HADES exports may include FishEyeCorrected variants; vendor confirmed no fisheye correction is applied for HADES."
+      },
+      "analysis": {
+        "tables": ["Root_Plant.(xlsx|csv)"],
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"],
+        "parameter_images": {"default_included": false}
+      },
+      "shares_hardware_with": "FC1",
+      "notes": "ROOT1 is derived from the morphometric (transmission) mode of the FluorCam1 station; files are exported as TIFF."
+    },
+    "FC2": {
+      "measurement": {
+        "container": "*_FC2_FcTar.tar",
+        "protocol": "*_FC2_FcProtocol.txt",
+        "notes": "Opaque tar container + PSI FluorCam protocol (text). FC2 supports additional chlorophyll module excitations and ChlF emission filter."
+      },
+      "analysis": {
+        "tables": ["Fc_Plant.(xlsx|csv)"],
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"],
+        "parameter_images": {
+          "path": "ParameterImages/",
+          "default_included": false,
+          "notes": "May include large .fimg parameter images; commonly excluded for HADES."
+        }
+      },
+      "camera_and_optics": {
+        "sensor_technology": "CMOS monochromatic",
+        "sensor_model": "Sony IMX253LLR-Q",
+        "resolution_px": [4112, 3006],
+        "resolution_px_binning": [2056, 1503],
+        "resolution_mpix": 12.36,
+        "resolution_mpix_binning": 3.09,
+        "bit_depth": 12,
+        "sensor_size": "1.1\"",
+        "shutter": "Global shutter",
+        "max_fps_free_run": 2,
+        "pixel_size_um": 3.45,
+        "pixel_size_um_binning": 6.9,
+        "interface": "GigE",
+        "lens_mount": "F-mount",
+        "camera_dimensions_mm": [200, 132, 95],
+        "power_supply": "12V-24V",
+        "lens": {
+          "manufacturer": "Samyang",
+          "model": "24 mm f1.4 ED AS IF UMC AE",
+          "focal_length_mm": 24,
+          "aperture": 1.4
+        }
+      },
+      "illumination_and_filters": {
+        "chlorophyll_excitation": [
+          {"label": "Red-Orange", "wavelength_nm": 620},
+          {"label": "Cool-White", "color_temperature_K": 5700},
+          {"label": "Far-Red", "wavelength_nm": 735}
+        ],
+        "multicolor_excitation": [
+          {"label": "UV", "wavelength_nm": 365},
+          {"label": "Royal Blue", "wavelength_nm": 450},
+          {"label": "Blue", "wavelength_nm": 470},
+          {"label": "Cyan", "wavelength_nm": 505},
+          {"label": "Green", "wavelength_nm": 530},
+          {"label": "Amber", "wavelength_nm": 590}
+        ],
+        "morphometric_module": {"label": "Cool-White", "color_temperature_K": 5700},
+        "emission_filters": ["F448", "F513", "F520", "F593", "F635", "ChlF", "glass"]
+      }
+    },
+    "ROOT2": {
+      "measurement": {
+        "files": ["*_ROOT2_Original.tif"],
+        "notes": "Derived from morphometric transmission mode of FluorCam2."
+      },
+      "analysis": {
+        "tables": ["Root_Plant.(xlsx|csv)"],
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"],
+        "parameter_images": {"default_included": false}
+      },
+      "shares_hardware_with": "FC2"
+    },
+    "VNIR": {
+      "measurement": {
+        "data": ["*_VNIR*_Data.(hdr|bil)"],
+        "calibration": {
+          "dark": "*DarkCalibration*.(hdr|bil)",
+          "white": "*WhiteCalibration*.(hdr|bil)",
+          "notes": "Calibration likely duplicated across rounds; suitable for dedup."
+        },
+        "format_notes": {
+          "hdr": "Plain-text ENVI-style header describing the corresponding .bil file.",
+          "bil": "ENVI Band Interleaved by Line binary cube."
+        }
+      },
+      "analysis": {
+        "tables": ["Hc_Plant.(xlsx|csv)"],
+        "rgb_visual": "RgbImages/*.png",
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"]
+      },
+      "imaging_and_optical": {
+        "spectral_range_nm": [350, 900],
+        "notes": "Manual text notes UV excitation at 365 nm is used to excite emission in ~380–900 nm.",
+        "band_size_nm": 520,
+        "entrance_slit_width_um": 50,
+        "dispersion_nm_per_pixel": 0.28,
+        "wavelength_resolution_fwhm_nm": 2,
+        "spatial_resolution_px": 500,
+        "spectral_resolution_px": 480,
+        "image_frequency_fps": 45
+      },
+      "camera_and_optics": {
+        "sensor_type": "CMOS",
+        "sensor_size": "1/1.2\"",
+        "resolution_px": [1920, 1000],
+        "bit_depth": 12,
+        "pixel_size_um": 5.86,
+        "dynamic_range_db": 67,
+        "lens": {
+          "manufacturer": "VS Technology",
+          "f_number": 1.4,
+          "view_angle_deg": [30.2, 39.6],
+          "focal_length_mm": 12
+        }
+      },
+      "illumination": {
+        "reflectance_mode": "White",
+        "fluorescence_mode": "UV"
+      },
+      "connection": {
+        "control_and_data": "GigE",
+        "power": "PoE/8-pin Hirose HR25 GPIO connector"
+      }
+    },
+    "VNIR2": {
+      "measurement": {
+        "data": ["*_VNIR2*_Data.(hdr|bil)"],
+        "calibration": {
+          "dark": "*DarkCalibration*.(hdr|bil)",
+          "white": "*WhiteCalibration*.(hdr|bil)"
+        }
+      },
+      "analysis": {
+        "tables": ["Hc_Plant.(xlsx|csv)"],
+        "rgb_visual": "RgbImages/*.png",
+        "masks": ["PlantMask/*.(png|xsel)", "TrayMask/*.(png|xsel)"]
+      },
+      "shares_hardware_with": "VNIR"
+    },
+    "BOXEED": {
+      "measurement": {
+        "seed_images": ["Seed_*_Plant-*_Side-0.jpg", "Seed_*_Plant-*_Side-1.jpg"],
+        "table": "Seeding.(xlsx|csv)",
+        "notes": "Boxeed is integrated into the preparation table; seeding protocols are controlled via PS Server/Scheduler and differ from the standalone Boxeed GUI. For detailed Boxeed operation, refer to the vendor manual (Labdeers Boxeed manual / product documentation)."
+      },
+      "analysis": {
+        "notes": "Seed morphometrics (length/width/area/etc.) are exported as columns in Seeding.(xlsx|csv)."
+      }
+    }
+  },
+  "tables": {
+    "base_columns": [
+      "Measuring Date",
+      "Measuring Time",
+      "Experiment ID",
+      "Round Order",
+      "Tray ID",
+      "Tray Info",
+      "Plant ID",
+      "Position",
+      "Plant Name",
+      "Plant Info",
+      "PID",
+      "Camera Position"
+    ],
+    "notes": "Sensor-specific columns follow the base columns. Header-only tables indicate auto measurement disabled."
+  }
+}

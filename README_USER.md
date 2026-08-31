@@ -1,0 +1,520 @@
+# PSI Export Rebuilder (User Guide)
+
+## What this tool does
+
+Given a PSI **user export** (and optionally an **internal backup export**), this tool can:
+
+1) **Scan** the export and report which sensors/tables are used vs unused.
+2) Review and, if needed, **correct TrayProfiles metadata** (`Plant Name` / `Plant Info`) before index generation.
+3) **Index** the export into a lightweight `manifest.jsonl` (file-level records) and `trayprofiles_index.json`.
+4) **Map** user-export ↔ internal-backup using hashes (integrity/provenance).
+5) Apply **lossless transforms** when appropriate:
+   - optional PNG → **lossless JXL** as a transform-layer choice in a repository-browsable tree when selected
+   - TIFF `*_Original.tif` → **chunk store** for archive-optimized retention products
+   - XLSX/CSV tables → canonical **CSV** (stringified values)
+6) Run **mechanical QC** and helper technical-validation summaries.
+7) Optionally build an **in-place file-level deduplication** from the logical `/data` tree before final compression when using the archive-optimized profile.
+8) Prepare **two-stage metadata review/build** aligned to MIAPPE Investigation / Study / observed-variable metadata needs.
+9) Produce either a **repository-browsable data directory** or an **archive-optimized product**.
+10) Write **human-friendly and machine-readable run reports** (`.md` + `.json`).
+
+
+## Publication context
+
+This package is part of a linked publication workflow:
+
+- HADES method paper and project resources: [HADES research resources](https://npec-nl.github.io/hades-research-resources/) — the method manuscript is under review and its final DOI will be added there
+- HADES variable registry: [NPEC-NL/hades-registry](https://github.com/NPEC-NL/hades-registry) — public registry 1.0.0 is the baseline for this package
+- ROOT/root-architecture analysis: [pyphenotyper — `hades-paper-frozen`](https://github.com/NPEC-NL/pyphenotyper/tree/hades-paper-frozen)
+- fluorescence analysis: [HADES_FC](https://github.com/valerian-meline/HADES_FC)
+- VNIR hyperspectral analysis: [HADES_HSI](https://github.com/valerian-meline/HADES_HSI)
+
+The current repository focuses on PSI export rebuilding, release packaging, metadata harmonization, and release-level technical validation.
+
+## Installation
+
+Typical usage is:
+
+- unzip / clone this repository
+- install dependencies into a virtualenv
+- run via `python -m psi_export_rebuilder.cli ...` or install as editable package.
+
+> The archive-optimized packaging workflow requires `zstandard`.
+> The default ROOT TIFF chunking workflow also requires GDAL (`osgeo.gdal`).
+
+
+## Two release profiles
+
+The package supports two complementary usage modes. Choose the one that matches the storage/repository target.
+
+| Profile | Guided script | Best for | Data-tree behavior |
+|---|---|---|---|
+| **Repository-browsable directory** | `scripts/run_generate_datarepo_directory.py` | Live data repositories, online content pages, API/file-level fetching, bioimage/phenotyping repositories | Preserves one file per source record under `data/`; skips deduplication, chunk stores, and final folder-level tar.zst bundling; optionally converts selected PNGs to pixel-exact JXL as a documented transform, not as a native adapter format |
+| **Archive-optimized product** | `scripts/run_generate_output_product.py` | Long-term retention, transfer, cold storage, and repositories where fewer files or lower storage use are required | May use cleanup, chunking, deduplication and final compression with restoration reports |
+
+Both profiles use the same review and metadata architecture. Both can build export/backup mappings for full releases. For selected subsets, `ExtraForReconstruct/` is available, but should be used sparingly in public data repositories because it may add files that are present only to maintain a facility-side reconstruction route.
+
+## Common CLI commands
+
+### 1) Scan a user export
+
+```bash
+psi-rebuild scan --user-export /path/to/USER_EXPORT --out out/scan --remove-empty
+```
+
+### 2) Build a lightweight manifest
+
+```bash
+psi-rebuild index --user-export /path/to/USER_EXPORT --out out/index
+```
+
+### 3) Map user export ↔ internal backup
+
+```bash
+psi-rebuild map --user-export /path/to/USER_EXPORT --backup-export /path/to/BACKUP_EXPORT --out out/map
+```
+
+### 4) Lossless transforms
+
+Convert tables to CSV:
+
+```bash
+psi-rebuild transform --user-export /path/to/USER_EXPORT --out out/transform --xlsx-csv
+```
+
+Chunk TIFF originals:
+
+```bash
+psi-rebuild transform --user-export /path/to/USER_EXPORT --out out/transform --tif-chunk
+```
+
+PNG → lossless JXL (only for directories you specify):
+
+```bash
+psi-rebuild transform \
+  --user-export /path/to/USER_EXPORT \
+  --out out/transform \
+  --png-jxl-dir RGB1/Measurement \
+  --jxl-encode cjxl --jxl-decode djxl \
+  --validate-jxl-sample 10
+```
+
+### 5) Mechanical QC
+
+```bash
+psi-rebuild qc --user-export /path/to/USER_EXPORT --out out/qc --round-check
+```
+
+If you also have mapping or transform logs:
+
+```bash
+psi-rebuild qc \
+  --user-export /path/to/USER_EXPORT \
+  --out out/qc \
+  --mapping-dir out/map \
+  --tif-chunk-index out/transform/tif_chunk_store/index.jsonl \
+  --png-jxl-log out/transform/png_jxl_logs/RGB1_Measurement.jsonl
+```
+
+### 6) Optional in-place file-level deduplication
+
+```bash
+psi-rebuild dedup --source-root /path/to/USER_EXPORT --out out/reports/dedup --keep-k 2
+```
+
+Dedup now operates in-place on the logical `/data` tree. It removes redundant identical files beyond `keep_k` and writes a restore manifest under `reports/dedup`. The `/data` tree remains the operable dataset.
+
+### 6b) Restore a full tree from a deduplicated dataset
+
+```bash
+psi-rebuild dedup-restore \
+  --dedup-root out \
+  --restore-root out/restored_dataset \
+  --mode auto
+```
+
+### 7) Stage 1: generate metadata review templates
+
+```bash
+psi-rebuild metadata-init \
+  --user-export /path/to/USER_EXPORT \
+  --out out/metadata_review \
+  --dataset-id hades-exp62-v1 \
+  --title "HADES experiment exp62 rebuilt bundle"
+```
+
+This writes directly under `out/metadata_review/`:
+- `dataset_metadata_template.json`
+- `external_metadata_template.csv`
+- `trayprofiles_review.csv`
+
+Review `trayprofiles_review.csv` first. If `Plant Name` or `Plant Info` are corrected there, later steps can generate `_ProfileCorrected.csv` tables without altering original PSI hashes.
+
+#### Person/contact metadata and MIAPPE cardinality
+
+The public 0.1.0 template represents MIAPPE multi-cardinality fields structurally. It stores **one JSON object per person**. `personName`, `personEmail`, and `personId` are scalar fields attached to that person; `personRole` and `personAffiliation` are JSON arrays because MIAPPE v1.2 defines both with cardinality `1+`. The implemented `associatedPublication` and `expeDesignMap` fields are likewise arrays for their `0+` cardinality. In the browser helper, enter one value per line for these multi-valued fields. Do not encode several people as parallel semicolon-separated strings.
+
+This follows the MIAPPE data model and the alignment principle used by the official MIAPPE ISA-Tab implementation: contacts are distinct entities and missing optional attributes must keep their place rather than shifting later people. See <https://www.miappe.org/support/> and <https://github.com/MIAPPE/ISA-Tab-for-plant-phenotyping>.
+
+Pre-public-release templates that used the old packed form are still accepted by Stage 2. For example, `personName=A;B;C` together with `personId=id1;;id3` is normalized to three person records and preserves B's empty ID. A single person's legacy `personRole=author;data submitter` is normalized to a two-value role array. New templates should use the structured form directly.
+
+### 8) Stage 2: build final metadata artifacts
+
+Using a local registry checkout:
+
+```bash
+psi-rebuild metadata-build \
+  --user-export /path/to/USER_EXPORT \
+  --registry-root /path/to/hades-registry \
+  --dataset-metadata out/metadata_review/dataset_metadata_template.json \
+  --external-metadata out/metadata_review/external_metadata_template.csv \
+  --manifest out/index/manifest.jsonl \
+  --out out/metadata
+```
+
+Using the remote registry repo directly. For reproducible HADES releases, version 0.1.0 defaults to public registry 1.0.0 commit `69bcf062271b603ecc558c77ab4eb13e01cee1d7`; keep an explicit ref in scripted production builds. The generated dataset metadata also records the registry version, upstream source marker, release-status flag, and supplied git ref.
+
+HADES registry 1.0.0 is the first public identifier/schema baseline. Public `variableId` values are stable from this release; later 1.x releases may add or deprecate variables while preserving the public contract. Pinning an exact commit is still recommended so each dataset records the exact definitions and references used.
+
+```bash
+psi-rebuild metadata-build \
+  --user-export /path/to/USER_EXPORT \
+  --registry-root https://github.com/NPEC-NL/hades-registry.git \
+  --registry-ref 69bcf062271b603ecc558c77ab4eb13e01cee1d7 \
+  --dataset-metadata out/metadata_review/dataset_metadata_template.json \
+  --out out/metadata
+```
+
+For a guided product, the first completed Stage 2 promotes these reviewed files into `out/metadata/`, removes the temporary `out/metadata_review/` workspace, and writes `out/metadata/STAGE1_REVIEW_WORKSPACE.txt` with the latest Stage-2 metadata refresh time. Later refreshes use only `out/metadata/dataset_metadata_template.json`, `out/metadata/trayprofiles_review.csv`, and the optional `out/metadata/external_metadata_template.csv`; the guided scripts select that canonical location automatically.
+
+### 9) Cleanup + compress a HADES tree
+
+This is the package-level cleanup/compression step:
+
+```bash
+psi-rebuild finalize-tree --user-export /path/to/WORKING_COPY --tif-chunk --zstd-level 18
+```
+
+Rules used by the default HADES finalizer:
+- per sensor, `Measurement/` is archived as `Measurement.tar.zst`
+- if ROOT TIFF chunking is applied, the local `_chunkstores/` are archived as `Measurement.tar` (plain tar; chunks are already zstd-compressed)
+- direct subfolders under `Analysis/` are archived individually, leaving tables in `Analysis/` unpacked
+- root-level `*.txt` are bundled into `ActionProtocols.tar.zst`
+- root-level seed images are bundled into `SeedImages.tar.zst`
+
+### 10) Decompress a packaged HADES tree
+
+```bash
+psi-rebuild decompress-tree --user-export /path/to/PACKAGED_TREE
+```
+
+### 11) Regenerate an internal backup
+
+From a dedup store:
+
+```bash
+psi-rebuild regen-backup \
+  --original-backup /path/to/ORIGINAL_BACKUP_ROOT \
+  --dedup-root out \
+  --mapping-json out/map/mapping.json \
+  --out-backup out/regen_backup
+```
+
+From a decompressed dataset tree:
+
+```bash
+psi-rebuild regen-backup-tree \
+  --original-backup /path/to/ORIGINAL_BACKUP_ROOT \
+  --source-tree /path/to/DECOMPRESSED_DATASET_TREE \
+  --mapping-json out/map/mapping.json \
+  --out-backup out/regen_backup
+```
+
+## Guided one-key scripts
+
+These scripts prompt interactively so non-technical users do not need to remember CLI flags.
+
+### A) Generate an archive-optimized data product
+
+```bash
+python scripts/run_generate_output_product.py
+```
+
+This guided script creates the archive-optimized profile and has **three modes**:
+- **first**: create the working tree, run the heavy release-building steps, and prepare the metadata review files
+- **second**: rerun only the **metadata-facing refresh** using the settings stored from the first run
+- **repair**: continue from a chosen heavy stage-1 step when a first-run step failed or needs to be rerun
+
+What the first run does:
+- asks whether this is a **full batch** or a **selected subset**
+- for subset releases, reads a tray-selection file and copies only the selected trays into the working tree
+- optionally creates `ExtraForReconstruct/` from the internal backup when `make-full-backup` is enabled
+- asks whether optional **in-place file-level deduplication** should be applied
+- builds backup mapping for full-batch releases (or subset releases with `make-full-backup=true`)
+- runs cleanup plus optional chunking/compression-oriented transforms on the copied tree
+- writes stage-1 review files and a small browser helper for the dataset metadata template:
+  - `trayprofiles_review.csv`
+  - `dataset_metadata_template.json`
+  - `dataset_metadata_template_helper.html`
+  - `external_metadata_template.csv`
+- creates `env_protocol/` at the dataset root so you can optionally add chamber/environment protocol artifacts such as PSI `.fyt` files and open derived JSON/CSV summaries before stage 2
+- converts tables to CSV
+- runs default inventory, mapping, table and release-validation reports
+- optionally applies in-place dedup
+- performs final compression / packaging of the dataset tree
+- use script D instead if the target is a repository-browsable file tree
+- writes a run report in both Markdown and JSON under `reports/`
+- writes `NEXT_STEPS.txt` as the Stage-1 handoff explaining how to run the metadata-facing second stage
+
+What the second run does:
+- reuses the stage-1 settings from the previous run report
+- refreshes the manifest/index using the reviewed TrayProfiles values
+- regenerates `_ProfileCorrected.csv` copies in the transformed CSV tree
+- shows the pinned default registry repository and commit, asks you to confirm it, and falls back to a local registry directory if needed
+- always refreshes all metadata artifacts that can be derived from the canonical reviewed inputs; `observation_units.tsv`, the package-scoped registry and the analysis-table registry bridge are rebuilt even if one required dataset/study field is still incomplete
+- regenerates `metadata/dataset.json` when the required dataset/study fields pass validation and writes `metadata/metadata_validation.json` on every Stage-2 pass
+- removes `env_protocol/` if it only contains the stage-1 placeholder, or keeps it when real protocol files are present
+- removes the temporary metadata registry cache after build
+- promotes the reviewed Stage-1 inputs into `metadata/`, which becomes the only canonical location for later metadata edits
+- removes the temporary `metadata_review/` workspace after the first completed Stage-2 pass and writes/refreshes `metadata/STAGE1_REVIEW_WORKSPACE.txt` with the UTC metadata refresh time
+- writes generated metadata directly under `metadata/` (for example `metadata/dataset.json`, not `metadata/metadata/dataset.json`)
+- copies the minimal FC/VNIR opening scripts into `scripts/` even when a metadata build is deferred
+- writes `README.md` at the dataset root and mentions `env_protocol/` plus Faketotron when protocol files are present
+- offers generation/update of a lightweight RO-Crate 1.1 wrapper by default (`ro-crate-metadata.json` plus `ro_crate/` preview and validation files); you can answer no at the prompt
+- removes the Stage-1 `NEXT_STEPS.txt` after a successful Stage 2 and writes `METADATA_REFRESH_GUIDE.txt` for later refreshes
+
+This split is intentional: Stage 2 can be rerun multiple times when metadata, TrayProfiles review, optional environment-protocol files, or the chosen registry content changes, without repeating the heavy cleanup, QC, dedup, or compression work. On the first completed Stage 2, the reviewed files are promoted from `metadata_review/` to `metadata/` and the temporary review directory is removed. All later Stage-2 runs use only the canonical copies in `metadata/`; `metadata/STAGE1_REVIEW_WORKSPACE.txt` records when those metadata were last refreshed.
+
+Subset release notes:
+- `is_full_batch=true`: normal export↔backup mapping and reconstructability assumptions
+- `is_full_batch=false` + `make_full_backup=false`: subset release; mapping is skipped by design
+- `is_full_batch=false` + `make_full_backup=true`: subset release plus `ExtraForReconstruct/` copied from the internal backup
+Repair mode notes:
+- Use **repair** when a heavy stage-1 step failed and you want to continue from a chosen point without re-entering all settings.
+- Fine-grained choices such as `cleanup_vnir_chunking` are routed through the idempotent cleanup step; already-completed subparts are skipped naturally when their source folders are gone.
+- Repairing heavy stage-1 steps expects a live, uncompressed working tree. If the dataset has already been packaged into `.tar` / `.tar.zst` archives, decompress it first.
+
+
+### D) Generate a repository-browsable data directory
+
+```bash
+python scripts/run_generate_datarepo_directory.py
+```
+
+Use this when the target repository exposes individual files and folders, or when users are expected to fetch files through a web UI or API. The script has **first**, **second**, and **repair** modes like script A.
+
+What the first run does:
+- asks whether this is a **full experiment/export** or a **selected subset**
+- for subset releases, reads a tray-selection file and copies only selected trays into `data/`
+- optionally creates `ExtraForReconstruct/` from the internal backup, but warns that this is not recommended unless the subset needs a facility-side reanalysis route
+- builds backup mapping for full releases or subset releases with `ExtraForReconstruct`
+- optionally converts selected PNG files to pixel-exact JXL in place and writes `transform/jxl/png_to_jxl_datarepo_report.json`; JXL files are captured by the final all-file manifest rather than by the native HADES source-export adapter
+- preserves native FC acquisition tar archives as source records; it does not expand `.dumm` members by default
+- creates metadata review templates and the dataset metadata helper
+- converts readable tables to CSV
+- runs default inventory, mapping, table and release-validation reports
+- intentionally skips deduplication, chunking and final folder-level `.tar.zst` bundling
+
+What the second run does:
+- refreshes the manifest/index over all files in the repository-browsable `data/` tree
+- regenerates profile-corrected CSVs
+- always refreshes the buildable metadata outputs and package-scoped registry; `metadata/dataset.json` is regenerated when required dataset/study fields are complete
+- copies minimal FC/VNIR opening scripts into `scripts/`
+- promotes/uses reviewed metadata in canonical `metadata/`, removes `metadata_review/` after the first completed Stage-2 pass, refreshes `metadata/STAGE1_REVIEW_WORKSPACE.txt`, copies minimal loaders, refreshes the root `README.md` on every Stage-2 run, removes `NEXT_STEPS.txt`, writes `METADATA_REFRESH_GUIDE.txt`, and can generate/refresh a validated RO-Crate wrapper even before `metadata/dataset.json` is complete
+
+This is the recommended mode for public data repositories where file-level browsing is valuable.
+
+### B) Regenerate an internal backup from the packaged dataset
+
+```bash
+python scripts/run_regenerate_internal_backup.py
+```
+
+Inputs requested by the guided script:
+- final dataset product root
+- a trusted `convertReport.xml` path
+- a trusted `mapping.json` path
+- output backup directory
+
+What it does:
+- verifies that the trusted `mapping.json` matches the dataset copy when the dataset contains its own mapping copy
+- copies the packaged `data/` tree into a temporary folder
+- decompresses `.tar` / `.tar.zst`
+- restores ROOT `Measurement/*.tif` from chunk stores when present
+- restores FC/VNIR chunk-stored binary files when present
+- recreates `BackupedFiles/` using the trusted `convertReport.xml` and `mapping.json` rather than requiring the original backup tree
+- restores FC `.fimg` and VNIR `.bil/.hdr` files from binary chunk stores when present
+- binary chunk restore respects the stored prefilter metadata, including `shuffle`, `delta`, and `delta+shuffle` modes
+- rebuilds `BackupedFiles/` using `mapping.json` and `convertReport.xml`
+
+### C) Restore a full logical dataset from the dedup store
+
+```bash
+python scripts/run_dedup_restore.py
+```
+
+This materializes the full logical pre-compression tree using hardlinks/symlinks/copies.
+
+## Minimal raw-data loaders (FAIR / reopenability)
+
+The package ships small, dependency-light loaders extracted from the facility analysis scripts:
+
+- FC raw: `psi_export_rebuilder.loaders.fc_raw`
+  - `load_dumm_image()`
+  - `load_first_dumm_from_tar()`
+  - `read_fimg()`
+- VNIR raw: `psi_export_rebuilder.loaders.vnir_raw`
+  - `parse_custom_hdr()`
+  - `load_bil_with_hdr()`
+
+Example CLI helpers:
+
+```bash
+python scripts/minimal_load_fc_raw.py /path/to/FC1_FcTar.tar
+python scripts/minimal_load_vnir_raw.py /path/to/VNIR2_Data.bil --hdr /path/to/VNIR2_Data.hdr
+```
+
+Standalone CLI command:
+
+```bash
+psi-rebuild technical-validation-report --out-root /path/to/dataset_root --out-json qc/qc_technical_validation.json --out-md qc/qc_technical_validation.md
+psi-rebuild ro-crate-wrap --dataset-root /path/to/dataset_root
+```
+
+## Release-level technical validation
+
+The standalone command:
+
+```bash
+psi-rebuild technical-validation-report \
+  --out-root /path/to/dataset_root \
+  --out-json qc/qc_technical_validation.json \
+  --out-md qc/qc_technical_validation.md
+```
+
+summarizes validation outputs already generated by the rebuilder. Its scope is
+limited to observed inventory, table-to-measurement references, mapping integrity,
+table structure/value parsing, and transform-hash checks.
+
+It deliberately does **not** claim:
+
+- biological or instrument repeatability,
+- root-segmentation accuracy,
+- fluorescence signal quality,
+- ROOT-to-FC or ROOT-to-VNIR alignment accuracy.
+
+The inventory report does not infer an acquisition schedule. Plate/round combinations
+that were not observed are listed only as a coverage view and are not labelled as
+missing unless an external expected-acquisition plan is supplied.
+
+## Notes / current assumptions for HADES
+
+- Sensor folders: FC1, FC2, ROOT1, ROOT2, VNIR, VNIR2
+- `TrayProfiles/` contains plate tables (XLSX or CSV). Script A may bundle it in the archive-optimized product to reduce file-count pressure; script D preserves the browsable folder/file layout.
+- `env_protocol/` is a stage-1 placeholder for optional chamber/environment protocol artifacts such as PSI `.fyt` files; if it stays empty, stage 2 removes it automatically.
+- `metadata-build` consumes the canonical HADES variable registry repo instead of building a local variable registry from `variable_table.xlsx`
+- Measurement filenames encode `(machine_expid, round, timestamp, plate_name, sensor)`
+- Analysis tables contain a fixed prefix of columns plus sensor-specific columns
+
+
+## Compression safety note
+
+The default final compression level is now **zstd level 18**. Higher levels, especially 20-22, can consume a lot of RAM and may freeze desktop machines. The guided scripts warn about this and let you set:
+- zstd level
+- number of compression threads
+- a soft memory budget in MB
+- verbose level
+
+For most biology workstations, use:
+- level 18
+- 1 thread
+- optionally a soft budget such as 1024-2048 MB
+
+
+## Optional FC/VNIR chunk-store mode
+
+The guided generate script can optionally build chunk-stores for:
+- `FC1/FC2/Analysis/ParameterImages` `.fimg` files
+- `VNIR/VNIR2/Measurement` `.bil` / `.hdr` files
+
+Recommended practice:
+- Start with plain final archive compression (`zstd` level 18).
+- FC/VNIR chunk-stores are enabled by default in the guided first-stage workflow because these numeric binary raws often benefit from chunk-aware storage reduction.
+- Try `shuffle` before `delta`.
+- Use `delta` only when neighboring numeric values are expected to change smoothly.
+- If condensate drops or unstable textures dominate the plate images, gains from shuffle/delta may be limited.
+
+## Run reports
+
+The guided scripts now write one report per run in both formats:
+- `run_*.md` for humans
+- `run_*.json` for later aggregation across many datasets
+
+Each report includes:
+- inputs and settings
+- step durations
+- notes and warnings
+- important output paths
+- lightweight path statistics (existence, file count, total size)
+- lightweight resource snapshot where available
+
+
+
+## Release-level validation report
+
+The guided generate script writes `qc/qc_technical_validation.json` and `qc/qc_technical_validation.md`. These summarize package-level inventory, mapping, record-linkage, table and transform checks. Downstream ROOT/FC/VNIR scientific validation is outside the rebuilder report.
+
+## Extending to other PSI systems
+
+The public package ships with a HADES adapter and a commented template adapter at `psi_export_rebuilder/adapters/template.py`.
+Use that template when adapting the rebuild logic to other PSI systems such as Helios. In particular:
+
+- keep original sensor-folder names visible in the public release,
+- document system-specific name mapping in the adapter and README,
+- prefer `*_Original.tif` for ROOT-like image streams, but fall back to `*_FishEyeCorrected.tif` when that is the only available image form,
+- override `root_fec_used()` in the adapter if the system genuinely relies on vendor fish-eye-corrected outputs.
+
+
+
+Path handling note:
+
+- The Python package and guided `.py` scripts are cross-platform; the example `.bat` smoke scripts are Windows-only helpers.
+- Guided scripts accept both plain paths and paths wrapped in single or double quotes.
+- Internal paths are handled with Python pathlib / os path joins so the package works on both Windows and Linux/macOS style paths.
+- The public build uses shortened chunk-store object paths to reduce Windows path-length risk.
+- Stage 2 can generate or refresh a lightweight RO-Crate wrapper (`ro-crate-metadata.json` plus `ro_crate/` auxiliary files) from the current canonical review inputs. A completed `metadata/dataset.json` is not required for this wrapper.
+
+
+## Registry compatibility constraints
+
+> **Registry cache location.** When Stage 2 uses the pinned remote HADES registry, the git checkout is cached outside the dataset in the rebuilder user cache. `metadata/_registry_cache` is a legacy pre-release location only. If an old Windows dataset contains that folder, Stage 2 attempts to remove it but will not fail the metadata refresh if Windows temporarily locks a git pack/index file.
+
+
+The public rebuilder release targets the HADES registry 1.x export contract and pins registry 1.0.0 commit `69bcf062271b603ecc558c77ab4eb13e01cee1d7` by default. Later public 1.x releases are accepted when the public schema contract remains compatible; HADES FC/VNIR table-family anchors are checked when those families are present. The release fixture separately verifies the complete HADES 1.0.0 Boxeed baseline.
+
+The current rebuilder expects the registry to preserve, at minimum, the logical fields needed for PSI export handling:
+- a stable variable identifier (`variable_id` or compatible alias such as `variableId`)
+- `component` values that still identify in-scope PSI/Boxeed rows
+- `in_bundle`
+- `source_table_hint`
+- PSI anchor IDs such as `psi.fc.kinetic.series` and `psi.vnir.avg_spectrum.vector`
+
+Additive changes are usually safe. Major schema changes are **not** assumed to be safe. If the rebuilder detects an incompatible registry release, it now fails fast with an explicit compatibility message instead of silently degrading the metadata mapping.
+
+## How to upgrade the rebuilder after a registry change
+
+If a new registry release changes the public 1.x interface or a data-family mapping used by an adapter, the rebuilder may need an upgrade.
+The safest order is:
+1. keep using the last known-good pinned registry release for production builds
+2. inspect the new registry export layout and column names
+3. update the rebuilder's registry guard and field alias handling
+4. check that PSI table-family anchors and source-table hints still map correctly
+5. rerun metadata-scope and analysis-bridge tests before changing the pinned default
+
+If the registry change affects only external-pipeline variables while PSI/Boxeed-facing fields stay stable, the rebuilder should continue to work once the compatibility guard passes.
+### QC after archive optimization
+
+Script A may replace ROOT and VNIR `Measurement/` files with chunk stores before final folder packaging. QC reports logical acquisition records, not the physical chunk/object files. The QC inventory therefore reads the original logical filenames from chunk-store indexes and can also inspect final sensor-level `Measurement.tar` or `Measurement.tar.zst` packages without restoring the scientific payload. This keeps tray/round coverage consistent with the repository-browsable workflow.
+
+For a dataset built with an earlier pre-release draft, choose **repair → `run_qc`** in script A to refresh the QC reports. The QC repair step can run on the archive-optimized tree directly.
+
