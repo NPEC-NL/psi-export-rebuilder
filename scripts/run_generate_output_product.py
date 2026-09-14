@@ -465,7 +465,7 @@ def _run_stage1() -> int:
     dedup_keep_k = ask_int('Dedup keep_k (keep up to this many identical copies)', 2) if dedup_enable else 0
     if dedup_enable:
         print('NOTE: dedup now works in-place on /data. It removes redundant identical files beyond keep_k and writes a restore manifest under reports/dedup.')
-        print('NOTE: the main /data tree remains the operable dataset and can be expanded later via the dedup-restore script.')
+        print('NOTE: the main /data tree remains the operable dataset and can be restored later using script C (run_restore_plain_dataset.py).')
 
     print('Chunking guidance:')
     print('- Default plain zstd 18 is safest.')
@@ -539,6 +539,9 @@ def _run_stage1() -> int:
                 details['extra_for_reconstruct_report'] = describe_path(p)
         else:
             report.add_note('Existing ExtraForReconstruct outputs were reused.')
+
+    from psi_export_rebuilder.packaging.storage import record_original_size
+    record_original_size(out_root, data_root)
 
     cleanup_report_path = data_root / '_cleanup_report.json'
     if not cleanup_report_path.exists():

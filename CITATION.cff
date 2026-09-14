@@ -6,18 +6,17 @@ authors:
     given-names: "Danna"
     affiliation: "Netherlands Plant Eco-phenotyping Centre (NPEC), Utrecht University"
     website: "https://github.com/dannashao"
-version: "0.1.0"
-date-released: 2026-08-31
-commit: "5ae9742a39ab7f942717e85a0397b297aa40398e"
+version: "0.1.1"
+date-released: 2026-09-14
 license: "BSD-3-Clause"
 repository-code: "https://github.com/NPEC-NL/psi-export-rebuilder"
 url: "https://github.com/NPEC-NL/psi-export-rebuilder"
 abstract: >-
   PSI Export Rebuilder converts contextual exports from PSI PlantScreen systems
   into traceable, repository-ready research datasets while preserving provenance
-  for controlled facility-side recovery and reanalysis. Version 0.1.0 is the
-  first public release and supports preparation of the HADES experiment datasets
-  associated with the HADES method paper and companion Data Descriptor.
+  for controlled facility-side recovery and reanalysis. It provides archive and
+  repository release profiles, verified plain-dataset restoration, and
+  storage-aware internal-backup regeneration for HADES experiment datasets.
 keywords:
   - "plant phenotyping"
   - "PlantScreen"

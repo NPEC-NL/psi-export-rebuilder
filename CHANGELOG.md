@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.1.1 - 2026-09-14
+
+### Restoration and recovery
+
+- Provide a unified Script C for restoring an archive-optimized product to a plain logical dataset: component ZIP extraction, inner tar/zstd extraction, recorded deduplication restoration, ROOT pixel-verified TIFF reconstruction and FC/VNIR binary chunk reconstruction.
+- Reverse recorded D-profile PNG-to-JXL replacements using the existing decoder and original pixel-hash evidence; require the local decoder and reports rather than guessing missing PNGs.
+- Accept component ZIP bundles with prefixed or unprefixed folder members; stream outer ZIPs from the unchanged source into the developing output.
+- Support checkpointed repair/resume without repeating a completed dataset copy. Reject unrecognized manifests, unsafe paths, conflicting files and changed source/recovery inputs instead of silently claiming success.
+- Integrate B directly with C's shared restoration engine. Accept packaged, repository-browsable, restored-plain and recognizable raw sensor layouts. Use trusted convert reports and mappings; included extra recovery records can supply omitted subset files.
+- Read already-plain B inputs directly. For packaged inputs, restore once and move B's own disposable working files into the backup. Save an output-digest plan so interrupted materialization can resume even after earlier source-workspace files have been consumed.
+
+### Storage lifecycle and user controls
+
+- Default to final-output-only retention: remove B's owned temporary preparation after success; rename C's developing output into its final location instead of copying it again.
+- Offer `--keep-prepared` for an additional independent plain B product and `--keep-intermediates` for C's inner archives/chunk stores outside the plain data inventory.
+- Retain failed work for resume by default; offer `--discard-on-failure`. Never automatically delete a user-supplied source or an unrelated old working directory.
+- Check destination free space before writes. Prefer the README's original-size reference, with a companion JSON fallback; use a 3-6 times stored-size estimate when packaged input lacks reliable size information. Include uncertainty and working headroom, and require explicit acceptance of low-space risk.
+- Record selected original data-tree size before storage optimization in A/D products and show it under Dataset at a glance. Link archive-product readers to Script C immediately after the release-profile description.
+
+### Release maintenance
+
+- Update package metadata, runtime version, VERSION and CITATION.cff to 0.1.1. Remove the frozen prior-release commit from the new citation rather than assigning it to this release; no new DOI is fabricated.
+- Replace patch/installer-based A/B edits with integrated source. Remove hotfix installers, generated test logs, smoke/debug scripts, backup/installation instructions and the output-permissions repair utility. Keep maintained regression tests and normal environment setup documentation.
+- Keep README files descriptive of current usage, with version history confined to this changelog.
+- Use ordinary parent-inherited staging directories instead of restrictive temporary-directory creation. Do not reset ACLs or change ownership. Some Windows configurations can still require administrator approval on first output access.
+
+### Published-data provenance
+
+Version 0.1.0 was used to generate scientific data products that are already published on Zenodo. Its packaging/compression workflow and the provenance of those products remain valid; this release does not reissue, rename or change those deposited data records. The limitation addressed here was the absence of a unified, easy restoration path in 0.1.0, not evidence that its compression corrupted the released data. Existing products retain the generator version and DOI associated with their original publication. Cite the restoration version separately when relevant.
+
+The compression formats and canonical pixel-hash contract are unchanged. No data-format migration is required for the supported 0.1.0 product formats.
+
+### Validation boundaries
+
+Disk estimates are advisory, not guaranteed expansion bounds or reservations. Decoded-pixel equivalence does not assert TIFF-container byte identity or biological validity. Full vendor-application and native Windows permission tests require those environments. Maintained test instructions and dependency-specific integration cases are in TESTING.md.
+
 ## 0.1.0 — first public release
 - Fixed TrayProfiles diagnostics so valid vendor CSV/XLSX headers with trailing empty columns are accepted consistently with the parser.
 

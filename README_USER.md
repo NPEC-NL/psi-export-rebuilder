@@ -23,7 +23,7 @@ Given a PSI **user export** (and optionally an **internal backup export**), this
 
 This package is part of a linked publication workflow:
 
-- HADES method paper and project resources: [HADES research resources](https://npec-nl.github.io/hades-research-resources/) — the method manuscript is under review and its final DOI will be added there
+- HADES method paper and project resources: [HADES research resources](https://npec-nl.github.io/hades-research-resources/) — maintained links to the method paper, experiment records and downstream analysis code
 - HADES variable registry: [NPEC-NL/hades-registry](https://github.com/NPEC-NL/hades-registry) — public registry 1.0.0 is the baseline for this package
 - ROOT/root-architecture analysis: [pyphenotyper — `hades-paper-frozen`](https://github.com/NPEC-NL/pyphenotyper/tree/hades-paper-frozen)
 - fluorescence analysis: [HADES_FC](https://github.com/valerian-meline/HADES_FC)
@@ -122,7 +122,7 @@ psi-rebuild qc \
 psi-rebuild dedup --source-root /path/to/USER_EXPORT --out out/reports/dedup --keep-k 2
 ```
 
-Dedup now operates in-place on the logical `/data` tree. It removes redundant identical files beyond `keep_k` and writes a restore manifest under `reports/dedup`. The `/data` tree remains the operable dataset.
+Dedup operates in-place on the logical `/data` tree. It removes redundant identical files beyond `keep_k` and writes a restore manifest under `reports/dedup`. The `/data` tree remains the operable dataset.
 
 ### 6b) Restore a full tree from a deduplicated dataset
 
@@ -152,7 +152,7 @@ Review `trayprofiles_review.csv` first. If `Plant Name` or `Plant Info` are corr
 
 #### Person/contact metadata and MIAPPE cardinality
 
-The public 0.1.0 template represents MIAPPE multi-cardinality fields structurally. It stores **one JSON object per person**. `personName`, `personEmail`, and `personId` are scalar fields attached to that person; `personRole` and `personAffiliation` are JSON arrays because MIAPPE v1.2 defines both with cardinality `1+`. The implemented `associatedPublication` and `expeDesignMap` fields are likewise arrays for their `0+` cardinality. In the browser helper, enter one value per line for these multi-valued fields. Do not encode several people as parallel semicolon-separated strings.
+The metadata template represents MIAPPE multi-cardinality fields structurally. It stores **one JSON object per person**. `personName`, `personEmail`, and `personId` are scalar fields attached to that person; `personRole` and `personAffiliation` are JSON arrays because MIAPPE v1.2 defines both with cardinality `1+`. The implemented `associatedPublication` and `expeDesignMap` fields are likewise arrays for their `0+` cardinality. In the browser helper, enter one value per line for these multi-valued fields. Do not encode several people as parallel semicolon-separated strings.
 
 This follows the MIAPPE data model and the alignment principle used by the official MIAPPE ISA-Tab implementation: contacts are distinct entities and missing optional attributes must keep their place rather than shifting later people. See <https://www.miappe.org/support/> and <https://github.com/MIAPPE/ISA-Tab-for-plant-phenotyping>.
 
@@ -172,7 +172,7 @@ psi-rebuild metadata-build \
   --out out/metadata
 ```
 
-Using the remote registry repo directly. For reproducible HADES releases, version 0.1.0 defaults to public registry 1.0.0 commit `69bcf062271b603ecc558c77ab4eb13e01cee1d7`; keep an explicit ref in scripted production builds. The generated dataset metadata also records the registry version, upstream source marker, release-status flag, and supplied git ref.
+Using the remote registry repo directly. For reproducible HADES releases, the default is public registry 1.0.0 commit `69bcf062271b603ecc558c77ab4eb13e01cee1d7`; keep an explicit ref in scripted production builds. The generated dataset metadata also records the registry version, upstream source marker, release-status flag, and supplied git ref.
 
 HADES registry 1.0.0 is the first public identifier/schema baseline. Public `variableId` values are stable from this release; later 1.x releases may add or deprecate variables while preserving the public contract. Pinning an exact commit is still recommended so each dataset records the exact definitions and references used.
 
@@ -202,7 +202,17 @@ Rules used by the default HADES finalizer:
 - root-level `*.txt` are bundled into `ActionProtocols.tar.zst`
 - root-level seed images are bundled into `SeedImages.tar.zst`
 
-### 10) Decompress a packaged HADES tree
+### 10) Restore an archive-optimized product to plain data
+
+Use the latest Script C from the installed rebuilder checkout:
+
+```bash
+python scripts/run_restore_plain_dataset.py
+```
+
+It accepts a complete product root containing `data/`, or the deposited component ZIPs (`data.zip`, `reports.zip`, and so on). It extracts packaging, restores recorded deduplication and supported ROOT/FC/VNIR chunk stores, verifies restored content and removes intermediate storage representations from the output by default. The source is unchanged. See section C below for command-line and storage controls.
+
+The low-level command below only decompresses packaging in a selected tree; it is **not** the complete guided plain-dataset restoration workflow:
 
 ```bash
 psi-rebuild decompress-tree --user-export /path/to/PACKAGED_TREE
@@ -324,36 +334,100 @@ What the second run does:
 
 This is the recommended mode for public data repositories where file-level browsing is valuable.
 
-### B) Regenerate an internal backup from the packaged dataset
+### B) Regenerate an internal backup
 
 ```bash
 python scripts/run_regenerate_internal_backup.py
 ```
 
-Inputs requested by the guided script:
-- final dataset product root
-- a trusted `convertReport.xml` path
-- a trusted `mapping.json` path
-- output backup directory
+Provide one product or recognizable raw sensor export, a trusted `convertReport.xml`, a trusted `mapping.json`, and a new output directory. A packaged A product, a repository-browsable D product, a completed C output, or an existing prepared plain product can be used. For a raw export, select the directory containing the sensor folders.
 
-What it does:
-- verifies that the trusted `mapping.json` matches the dataset copy when the dataset contains its own mapping copy
-- copies the packaged `data/` tree into a temporary folder
-- decompresses `.tar` / `.tar.zst`
-- restores ROOT `Measurement/*.tif` from chunk stores when present
-- restores FC/VNIR chunk-stored binary files when present
-- recreates `BackupedFiles/` using the trusted `convertReport.xml` and `mapping.json` rather than requiring the original backup tree
-- restores FC `.fimg` and VNIR `.bil/.hdr` files from binary chunk stores when present
-- binary chunk restore respects the stored prefilter metadata, including `shuffle`, `delta`, and `delta+shuffle` modes
-- rebuilds `BackupedFiles/` using `mapping.json` and `convertReport.xml`
+The dataset's mapping, when present (including inside `mapping.zip` or C's `source_package/`), must agree with the trusted mapping. Original recovery IDs are not inferred or invented. A subset product needs the recovery records required by the trusted convert report; included `ExtraForReconstruct/BackupedFiles` records are used when needed. Missing mappings or sources prevent successful publication.
 
-### C) Restore a full logical dataset from the dedup store
+An explicit command is:
 
 ```bash
-python scripts/run_dedup_restore.py
+python scripts/run_regenerate_internal_backup.py \
+  --product-root /path/to/PRODUCT \
+  --convert-report /path/to/trusted/convertReport.xml \
+  --mapping /path/to/trusted/mapping.json \
+  --output-root /path/to/REGENERATED_BACKUP
 ```
 
-This materializes the full logical pre-compression tree using hardlinks/symlinks/copies.
+**Default: keep only the final backup.** Already-plain input is read directly, without an intermediate full copy. Packaged input is restored once by the shared C engine in B's private output staging tree. B moves its own prepared files into `BackupedFiles/`, then removes its remaining temporary preparation. When several backup names reference one file, necessary duplicate outputs are copied; the last reference is moved. No hardlinks or symlinks are created by this guided workflow.
+
+**Optional additional format:** pass `--keep-prepared` to retain an independent plain product as well as the backup. Its default location is `<OUTPUT>_plain`; `--prepared-output /path/to/PLAIN_PRODUCT` selects another new location on the same destination volume. Retaining both outputs requires additional disk space and is reflected in the estimate. The guided prompts offer the same choice.
+
+A user-supplied source named `*_for_regeneration` is not automatically deleted. Only the exact private workspace owned by the current run is disposable. Old working folders from earlier runs should be removed manually only after confirming they are no longer needed.
+
+B records the source identity and file plan in the working output. Resume an interrupted run without another complete restoration:
+
+```bash
+python scripts/run_regenerate_internal_backup.py --resume-staging /path/to/.BACKUP.ID.partial
+```
+
+The saved inputs/settings are inferred. Already-materialized backup files are checked against their recorded SHA-256 digests; partially consumed preparation continues from the saved plan. Do not edit the source, trusted recovery files, or saved plan between attempts.
+
+`regen_report.json`, `regeneration_plan.json` and `qc_convert_report_consistency.json` describe the result. A reconstructed backup is mechanically checked against its recovery plan; reopening it in the facility's vendor application is a separate validation step.
+
+### C) Restore a plain logical dataset
+
+```bash
+python scripts/run_restore_plain_dataset.py
+```
+
+The latest Script C is the guided way to revert/uncompress an archive-optimized data product. It performs component-ZIP extraction, inner tar/zstd extraction, deduplication restoration, ROOT/FC/VNIR chunk reconstruction and verification in the correct order. Native FC acquisition tar files are preserved, not mistaken for transport wrappers.
+
+```bash
+python scripts/run_restore_plain_dataset.py \
+  --product-root /path/to/PRODUCT \
+  --output-root /path/to/PRODUCT_plain
+```
+
+Give it the **complete product root**, not `data/` alone. Both `data/` plus `reports/` and `data.zip` plus `reports.zip` layouts are supported. Component ZIPs created by the usual 7-Zip folder-bundling command can contain either their folder prefix or its contents. ZIP64 and stored/DEFLATE ZIPs are supported. No 7-Zip executable is needed to read these ZIPs. Split ZIP volumes and a single ZIP enclosing an extra experiment directory are not the component-bundle input convention; extract that outer transport layer separately first.
+
+D products that replaced PNGs with lossless JXL require their `transform/jxl/` event and summary reports, original pixel-hash evidence, Pillow and the external `djxl` decoder. C and B reuse the existing decoder and verify the reconstructed PNG pixels. Unknown JXL files or missing scientific records are not guessed from filenames.
+
+**Default: one developing output, then one final plain product.** The `.partial` staging tree is renamed into the requested output on success; it is not copied again at finalization. Outer transport ZIPs are read directly from the source, and extracted inner wrappers and verified chunk stores are removed from staging. The original source package is never deleted or modified.
+
+**Optional retained representations:** `--keep-intermediates` keeps inner archives and verified chunk stores under `storage_intermediates/`, outside the plain `data/` inventory. It does not copy the original transport ZIPs. This is diagnostic or archival retention, not another independently packaged release; it increases storage use. Omit the flag, or use `--no-keep-intermediates`, for a plain-only output.
+
+C's final layout is:
+
+```text
+PRODUCT_plain/
+  data/                    Restored logical released data
+  source_package/          Original metadata, mappings, reports and documentation
+  reports/restore/         Output inventory and restoration evidence
+  README.md                Current layout and validation scope
+  storage_intermediates/   Only when explicitly requested
+```
+
+Original package metadata is retained as provenance: its archived paths are not silently rewritten to claim they inventory the current plain layout. `reports/restore/plain_manifest.jsonl` records the current data-file sizes and SHA-256 digests.
+
+ROOT validation uses the canonical decoded-pixel hash, including image dimensions, bands and dtype. It does **not** require a byte-identical TIFF container or identical ancillary tags. FC/VNIR binary reconstruction is checked against the decoded chunk byte stream and recorded object evidence. These checks do not establish biological repeatability or pipeline accuracy. Deliberately omitted/deleted data and original spreadsheet workbooks cannot be reconstructed merely by undoing storage compression.
+
+Resume the same failed output rather than making another full copy:
+
+```bash
+python scripts/run_restore_plain_dataset.py --resume-staging /path/to/.PRODUCT_plain.ID.partial
+```
+
+The source and destination are inferred from the checkpoint. Existing planned files are rechecked; invalid ones can be repaired from remaining stores. `--no-repair-existing` instead stops on an invalid existing file. A completed source copy is not repeated. A removed store cannot repair later corruption in a previously verified output; preserve the unchanged original package for recovery.
+
+`--extra-archive DATA_RELATIVE_PATH` identifies an additional known `.tar`/`.tar.zst` packaging wrapper. Do not use it for native FC acquisition archives. `run_dedup_restore.py` is a forwarding entry point to C; the low-level `psi-rebuild dedup-restore` command remains a narrower deduplication operation.
+
+### Storage checks and failure retention (B and C)
+
+Before substantial writes, the scripts show the destination volume's available space, the expected data-size range and estimated peak **additional** space with working headroom. A and D record the selected original data-tree size before cleanup, conversion and storage optimization in `reports/dataset_size.json`; the generated README displays it under **Dataset at a glance**. The scope excludes product metadata and `ExtraForReconstruct`.
+
+Restoration first reads the README size reference, then the companion JSON record if needed (including `reports.zip`). For a packaged product with no reliable size record, it falls back to **3-6 times the stored product size**. Already-plain data can be measured directly. Metadata/context, coexisting stored representations, temporary files and any requested retained plain copy are considered in the estimate. Re-encoded TIFFs can differ in byte size, so even a measured original size needs headroom.
+
+These numbers are **estimates, not a guaranteed bound or disk reservation**. Quotas, other applications writing concurrently, exceptional compression ratios and large individual files can invalidate them. A low-space warning requires explicit confirmation; unattended runs stop unless `--allow-low-space` is supplied.
+
+For a read-only plan, add `--dry-run` to either command. No directories are created and no payloads are reconstructed. The guided mode asks whether to keep unfinished work on failure. The default retains the exact managed `.partial` output for resume; `--discard-on-failure` removes that run's partial output, including its checkpoints, if an error or handled interruption occurs. It never deletes the source or unrelated old partial directories. A hard process termination or power loss can still leave a partial directory. It can also leave a sibling `.restore.lock` or `.backup.lock` file. Confirm that no run is active before removing only that stale lock, then resume the matching partial directory; never remove an active run's lock.
+
+**Windows access:** some filesystem/account configurations may require administrator approval on first access to an output. After permission is granted, normal use is possible under that account's access policy. The scripts use ordinary parent-inherited directory creation, do not reset ACLs or ownership, and provide no permissions-repair command. Choose an accessible output parent; moving data between accounts or protected volumes can require assistance from an administrator.
 
 ## Minimal raw-data loaders (FAIR / reopenability)
 
@@ -419,7 +493,7 @@ missing unless an external expected-acquisition plan is supplied.
 
 ## Compression safety note
 
-The default final compression level is now **zstd level 18**. Higher levels, especially 20-22, can consume a lot of RAM and may freeze desktop machines. The guided scripts warn about this and let you set:
+The default final compression level is **zstd level 18**. Higher levels, especially 20-22, can consume a lot of RAM and may freeze desktop machines. The guided scripts warn about this and let you set:
 - zstd level
 - number of compression threads
 - a soft memory budget in MB
@@ -446,7 +520,7 @@ Recommended practice:
 
 ## Run reports
 
-The guided scripts now write one report per run in both formats:
+The guided scripts write one report per run in both formats:
 - `run_*.md` for humans
 - `run_*.json` for later aggregation across many datasets
 
@@ -478,7 +552,7 @@ Use that template when adapting the rebuild logic to other PSI systems such as H
 
 Path handling note:
 
-- The Python package and guided `.py` scripts are cross-platform; the example `.bat` smoke scripts are Windows-only helpers.
+- The Python package and guided `.py` scripts are cross-platform; image codecs and inherited filesystem permissions still depend on the local environment.
 - Guided scripts accept both plain paths and paths wrapped in single or double quotes.
 - Internal paths are handled with Python pathlib / os path joins so the package works on both Windows and Linux/macOS style paths.
 - The public build uses shortened chunk-store object paths to reduce Windows path-length risk.
@@ -516,5 +590,5 @@ If the registry change affects only external-pipeline variables while PSI/Boxeed
 
 Script A may replace ROOT and VNIR `Measurement/` files with chunk stores before final folder packaging. QC reports logical acquisition records, not the physical chunk/object files. The QC inventory therefore reads the original logical filenames from chunk-store indexes and can also inspect final sensor-level `Measurement.tar` or `Measurement.tar.zst` packages without restoring the scientific payload. This keeps tray/round coverage consistent with the repository-browsable workflow.
 
-For a dataset built with an earlier pre-release draft, choose **repair → `run_qc`** in script A to refresh the QC reports. The QC repair step can run on the archive-optimized tree directly.
+Choose **repair → `run_qc`** in script A to refresh the QC reports. The QC repair step can run on the archive-optimized tree directly.
 

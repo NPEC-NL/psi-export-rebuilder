@@ -340,6 +340,9 @@ def _run_stage1() -> int:
         if not selection_report.exists():
             write_selection_manifest(source_root=user_export, selected_tree_root=data_root, selected_trays=selected_trays, out_json=selection_report)
 
+    from psi_export_rebuilder.packaging.storage import record_original_size
+    record_original_size(out_root, data_root)
+
     if is_full_batch or make_full_backup:
         if not (out_root / 'mapping' / 'mapping.json').exists():
             with report.step('build_mapping', mapping_dir=str(out_root / 'mapping')) as details:

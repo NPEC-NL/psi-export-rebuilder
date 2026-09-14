@@ -1,6 +1,6 @@
 # HADES registry 1.0.0 compatibility
 
-`psi_export_rebuilder` 0.1.0 uses the first public HADES variable-registry contract.
+`psi_export_rebuilder` uses the first public HADES variable-registry contract.
 
 - Registry: <https://github.com/NPEC-NL/hades-registry>
 - Registry version: `1.0.0`
